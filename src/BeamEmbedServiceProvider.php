@@ -15,8 +15,8 @@ use Splicewire\Beam\Embed\Contracts\KnowledgePivotFreezer;
 use Splicewire\Beam\Embed\Contracts\ScopeResolver;
 use Splicewire\Beam\Embed\Data\AuthUserEmbedData;
 use Splicewire\Beam\Embed\Models\Embed;
-use Splicewire\Beam\Embed\Sources\EmbedSourceRegistry;
 use Splicewire\Beam\Embed\Policies\EmbedPolicy;
+use Splicewire\Beam\Embed\Sources\EmbedSourceRegistry;
 use Splicewire\Beam\Embed\Types\EmbedType;
 use Splicewire\Beam\Embed\Types\EmbedTypeRegistry;
 use Splicewire\Beam\Embed\Types\GenericEmbedType;
@@ -44,7 +44,8 @@ use Splicewire\Beam\Particle\Contribution\ResourceContributionRegistry;
  * `database/migrations/tenant/` at install time, which the host's Stancl tenant pass runs. None of these
  * three tables is ubiquitous (no central pass, no `tenant/` twin needed) — each ships as ONE stub already
  * living under `database/migrations/tenant/`, registered via `->hasMigrations([...])` in
- * {@see self::configurePackage()}.
+ * {@see self::configurePackage()}. The central key rename is also published, then its host copy
+ * is registered for normal migrate; package-source stubs and tenant migrations never auto-run.
  */
 class BeamEmbedServiceProvider extends PackageServiceProvider
 {
@@ -60,9 +61,8 @@ class BeamEmbedServiceProvider extends PackageServiceProvider
     {
         $package
             ->name('laravel-beam-embed')
-            // TENANT-ONLY leaf tables (no central pass, no flat twin): each stub already lives under
-            // database/migrations/tenant/, and `hasMigrations([...])` publishes it there re-stamped to
-            // the install moment. Declared order matches the original timestamp order.
+            // Publish tenant table stubs and the central key rename into their host subdirectories,
+            // re-stamped to the install moment. Only the published central rename is registered below.
             ->hasMigrations([
                 'tenant/create_embed_spend_reservations_table',
                 'tenant/create_embed_capability_audit_table',
@@ -90,8 +90,12 @@ class BeamEmbedServiceProvider extends PackageServiceProvider
 
     public function packageBooted(): void
     {
-        // Routes/controllers/config stay with the host (tower-embed); the embed-OWNED tenant migrations
-        // publish via configurePackage()'s ->hasMigrations([...]) above.
+        // Tenant stubs remain publish-only. Register only this package's already-published
+        // central rename, not the whole central directory or any tenant migration.
+        // A host adopting this version opts into its owner-controlled live migrate step.
+        $this->loadMigrationsFrom(glob(database_path('migrations/central/*_rename_embed_key_pointer.php')) ?: []);
+
+        // Routes/controllers/config stay with the host (tower-embed).
 
         // The `embed` morph alias — the wire identifier this package's polymorphic rows store, and the
         // permission-token prefix that mints the `embed.*` family (ADR-0118). The package that OWNS the

@@ -10,7 +10,7 @@ return new class extends Migration
     {
         $schema = Schema::connection('central');
 
-        if ($schema->hasTable('embed_keys') && $schema->hasColumn('embed_keys', 'published_chat_id')) {
+        if ($schema->hasTable('embed_keys') && $schema->hasColumn('embed_keys', 'published_chat_id') && ! $schema->hasColumn('embed_keys', 'embed_id')) {
             $schema->table('embed_keys', function (Blueprint $table) {
                 $table->renameColumn('published_chat_id', 'embed_id');
             });

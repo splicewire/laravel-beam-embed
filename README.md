@@ -67,3 +67,21 @@ See [ADR-0001](docs/adr/0001-an-embed-is-a-record-that-points-to-a-source.md) fo
 ## Testing
 
 Run `composer test`.
+
+## Central embed-key upgrades
+
+The package publishes `central/rename_embed_key_pointer` with the `beam-embed-migrations` tag.
+On a subsequent application boot, it registers only the host's published
+`database/migrations/central/*_rename_embed_key_pointer.php` files for normal `migrate`.
+It does not load the rest of the central directory or any tenant migration, and never runs
+package-source stubs directly. A host must publish its migrations before that migrate invocation.
+
+The rename preserves existing key rows while moving `published_chat_id` to `embed_id`.
+It does nothing when `embed_id` already exists or `embed_keys` is absent. Adopting this version
+therefore changes what the next live migration will execute: hosts must obtain their required
+migration/deployment approval before adopting it. The flagship's owner-held live step and its
+host adoption/repin hold remain in force (owner-review-20261112 ticket 35).
+
+The central migration fixture tests require the isolated PostgreSQL database supplied by the
+native launch runner through beam-dev; outside that context they explicitly skip. The package's
+`extra.splicewire.test-full.db-env` maps only its test connection and adds no runtime dependency.

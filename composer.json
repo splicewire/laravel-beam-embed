@@ -33,6 +33,17 @@
         }
     },
     "extra": {
+        "splicewire": {
+            "test-full": {
+                "db-env": {
+                    "BEAM_EMBED_TEST_DATABASE": "database",
+                    "BEAM_EMBED_TEST_HOST": "host",
+                    "BEAM_EMBED_TEST_PORT": "port",
+                    "BEAM_EMBED_TEST_USERNAME": "username",
+                    "BEAM_EMBED_TEST_PASSWORD": "password"
+                }
+            }
+        },
         "package-topology": {
             "because": "beam-embed is a beam-family package: it depends DOWN on beam-core + beam-commerce + beam-tenancy + beam-threads (it hosts a thread \u2014 TH-07) and must never require the tower/satellite tiers it is consumed by",
             "mustRequire": [
