@@ -19,12 +19,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        $schema = Schema::connection('central');
-
-        if ($schema->hasTable('embed_keys') && $schema->hasColumn('embed_keys', 'embed_id')) {
-            $schema->table('embed_keys', function (Blueprint $table) {
-                $table->renameColumn('embed_id', 'published_chat_id');
-            });
-        }
+        // Forward-only compatibility rename: up() may have been a no-op on a fresh schema.
+        // Rolling back its ledger entry must never turn a current embed_id into a legacy pointer.
     }
 };

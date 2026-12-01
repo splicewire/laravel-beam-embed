@@ -77,9 +77,16 @@ It does not load the rest of the central directory or any tenant migration, and 
 package-source stubs directly. A host must publish its migrations before that migrate invocation.
 
 The rename preserves existing key rows while moving `published_chat_id` to `embed_id`.
-It does nothing when `embed_id` already exists or `embed_keys` is absent. Adopting this version
-therefore changes what the next live migration will execute: hosts must obtain their required
-migration/deployment approval before adopting it. The flagship's owner-held live step and its
+With this version's published stub, it does nothing when `embed_id` already exists or `embed_keys`
+is absent. Rollback is forward-only: it removes the migration's ledger entry without renaming a
+current pointer back to the legacy name, including on a fresh schema where `up()` did nothing.
+
+Existing hosts retain their old published migration copy and its old guard until they re-publish.
+As part of the **held adoption step**, adopting hosts must re-publish this tag with
+`XDEBUG_MODE=off herd php -d memory_limit=1G artisan vendor:publish --tag=beam-embed-migrations --force`
+before their approved migration run. This updates the existing filename rather than adding a duplicate.
+Adopting this version therefore changes what the next live migration will execute: hosts must obtain
+their required migration/deployment approval before adopting it. The flagship's owner-held live step and its
 host adoption/repin hold remain in force (owner-review-20261112 ticket 35).
 
 The central migration fixture tests require the isolated PostgreSQL database supplied by the

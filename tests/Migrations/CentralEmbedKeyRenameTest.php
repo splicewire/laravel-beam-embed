@@ -88,6 +88,24 @@ class CentralEmbedKeyRenameTest extends TestCase
         $this->assertFalse(Schema::connection('central')->hasColumn('embed_keys', 'published_chat_id'));
     }
 
+    public function test_rollback_keeps_a_fresh_schema_and_its_pointer_intact(): void
+    {
+        Schema::connection('central')->create('embed_keys', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->uuid('embed_id');
+        });
+        $id = '4a253ef3-1395-479a-8836-6ee0ea3a194b';
+        $embed = '3cbbe4fb-a3fb-4054-8554-0ba120a9444c';
+        DB::connection('central')->table('embed_keys')->insert(['id' => $id, 'embed_id' => $embed]);
+
+        $this->artisan('migrate', ['--database' => 'central', '--force' => true])->assertExitCode(0);
+        $this->artisan('migrate:rollback', ['--database' => 'central', '--force' => true])->assertExitCode(0);
+
+        $this->assertTrue(Schema::connection('central')->hasColumn('embed_keys', 'embed_id'));
+        $this->assertFalse(Schema::connection('central')->hasColumn('embed_keys', 'published_chat_id'));
+        $this->assertSame($embed, DB::connection('central')->table('embed_keys')->where('id', $id)->value('embed_id'));
+    }
+
     public function test_existing_embed_id_is_not_overwritten_even_if_the_legacy_column_remains(): void
     {
         Schema::connection('central')->create('embed_keys', function (Blueprint $table): void {
