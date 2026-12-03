@@ -1,6 +1,6 @@
 {
     "name": "splicewire/laravel-beam-embed",
-    "description": "The generic embed subsystem (recohere T02): the schema-driven-CMS embed surface lifted DOWN out of tower-embed onto beam-core. Spawner / publisher / budget / usage-meter / retention / escalation / groundedness-signal / humanity-check + the capability grant/token/tier value objects + the embed models (Embed, Visitor, EmbedKey, EmbedSpendReservation, EmbedCapabilityAudit) \u2014 all tower-ref-free. KNOWLEDGE-grounding is INVERTED behind two ports (KnowledgePivotFreezer, ScopeResolver): beam-embed ships NO-OP defaults so a bare beam site works, and tower-embed binds the real tower-Thread-backed implementations. Free-tier arm of the Beam family (ADR-0138 / ADR-0092). Depends DOWN on beam-core + beam-commerce + beam-tenancy; never onto tower/satellite.",
+    "description": "The generic embed subsystem for Beam. Tenancy, Commerce and Threads integrations are optional adapters; a bare Beam host can publish a typed non-conversation source and resolve its embed config without loading those packages.",
     "type": "library",
     "license": "MIT",
     "require": {
@@ -11,16 +11,16 @@
         "illuminate/support": "^11.0|^12.0|^13.0",
         "spatie/laravel-package-tools": "^1.16",
         "splicewire/laravel-beam": "*",
-        "splicewire/laravel-beam-commerce": "*",
-        "splicewire/laravel-beam-tenancy": "*",
-        "splicewire/laravel-beam-threads": "*",
         "rushing/laravel-schema-convergence": "*"
     },
     "require-dev": {
         "laravel/pint": "^1.0",
         "orchestra/testbench": "^9.0|^10.0|^11.0",
         "phpunit/phpunit": "^11.0|^12.0",
-        "wikimedia/composer-merge-plugin": "^2.1"
+        "wikimedia/composer-merge-plugin": "^2.1",
+        "splicewire/laravel-beam-commerce": "*",
+        "splicewire/laravel-beam-tenancy": "*",
+        "splicewire/laravel-beam-threads": "*"
     },
     "autoload": {
         "psr-4": {
@@ -45,10 +45,9 @@
             }
         },
         "package-topology": {
-            "because": "beam-embed is a beam-family package: it depends DOWN on beam-core + beam-commerce + beam-tenancy + beam-threads (it hosts a thread \u2014 TH-07) and must never require the tower/satellite tiers it is consumed by",
+            "because": "beam-embed depends down on beam-core; tenancy, commerce and threads integrations are optional and must never be required by a bare host",
             "mustRequire": [
-                "splicewire/laravel-beam",
-                "splicewire/laravel-beam-threads"
+                "splicewire/laravel-beam"
             ],
             "mustNotRequire": [
                 "splicewire/tower*",
@@ -211,5 +210,10 @@
             "type": "git",
             "url": "https://github.com/schemastud/laravel-json-reference.git"
         }
-    ]
+    ],
+    "suggest": {
+        "splicewire/laravel-beam-commerce": "Enables prepaid budgets and usage metering for embeds.",
+        "splicewire/laravel-beam-tenancy": "Enables tenant-scoped embed key storage and tenant migration placement.",
+        "splicewire/laravel-beam-threads": "Enables conversation-backed publishing, sessions, messages and retention."
+    }
 }

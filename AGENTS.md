@@ -5,7 +5,8 @@ humanity-check, plus the capability grant/token/tier value objects and the embed
 `Visitor`, `EmbedKey`, `EmbedSpendReservation`, `EmbedCapabilityAudit`). KNOWLEDGE-grounding is
 inverted behind two ports (`KnowledgePivotFreezer`, `ScopeResolver`): beam-embed ships no-op
 defaults so a bare beam site works, and a knowledge-aware host binds the real implementations.
-Depends down on beam-core, beam-commerce, and beam-tenancy; never onto a host application.
+Depends down on beam-core and never onto a host application. Tenancy, Commerce and Threads are optional
+integrations selected only when their Composer packages are installed.
 
 ## Vendored family-package conventions
 

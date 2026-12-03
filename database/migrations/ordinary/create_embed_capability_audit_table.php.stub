@@ -1,0 +1,10 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Splicewire\Beam\Embed\Database\EmbedSchemas;
+
+return new class extends Migration
+{
+    public function up(): void { EmbedSchemas::capabilityAudits(); }
+    public function down(): void { EmbedSchemas::drop('embed_capability_audits'); }
+};

@@ -5,6 +5,7 @@ namespace Splicewire\Beam\Embed\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Splicewire\Beam\Embed\Contracts\TenantContext;
 
 /**
  * The central Embed Key pointer (DIE-03 / ADR-0062 decision 3): a hashed `pk_` that
@@ -24,7 +25,7 @@ class EmbedKey extends Model
      * paradox). Pointer-only and hash-first — the Published Chat config itself stays
      * tenant-schema.
      */
-    protected $connection = 'central';
+    protected $connection;
 
     protected $table = 'embed_keys';
 
@@ -57,7 +58,7 @@ class EmbedKey extends Model
      * @param  list<string>  $allowedOrigins
      * @return array{0: self, 1: string}
      */
-    public static function issue(string $tenantId, string $embedId, array $allowedOrigins = [], bool $selfDeliver = false): array
+    public static function issue(?string $tenantId, string $embedId, array $allowedOrigins = [], bool $selfDeliver = false): array
     {
         $plaintext = 'pk_'.Str::random(40);
 
@@ -73,6 +74,11 @@ class EmbedKey extends Model
         ]);
 
         return [$key, $plaintext];
+    }
+
+    public function getConnectionName(): ?string
+    {
+        return app(TenantContext::class)->keyConnectionName() ?? parent::getConnectionName();
     }
 
     /**

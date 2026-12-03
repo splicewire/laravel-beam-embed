@@ -1,0 +1,54 @@
+{
+    "name": "splicewire/beam-embed-no-integrations-fixture",
+    "description": "Standalone installation proof for beam-embed without tenancy, commerce or threads",
+    "type": "project",
+    "require": {
+        "php": "^8.2",
+        "splicewire/laravel-beam-embed": "*",
+        "orchestra/testbench": "^10.0"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../../../",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "../../../../../*/*",
+            "options": {
+                "symlink": true
+            }
+        }
+    ],
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "config": {
+        "allow-plugins": {
+            "wikimedia/composer-merge-plugin": true
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "NoIntegrations\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "@php vendor/bin/phpunit"
+    },
+    "extra": {
+        "splicewire": {
+            "test-full": {
+                "db-env": {
+                    "BEAM_EMBED_TEST_DATABASE": "database",
+                    "BEAM_EMBED_TEST_HOST": "host",
+                    "BEAM_EMBED_TEST_PORT": "port",
+                    "BEAM_EMBED_TEST_USERNAME": "username",
+                    "BEAM_EMBED_TEST_PASSWORD": "password"
+                }
+            }
+        }
+    }
+}

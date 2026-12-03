@@ -1,49 +1,10 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-use Rushing\SchemaConvergence\ConvergentTable;
+use Splicewire\Beam\Embed\Database\EmbedSchemas;
 
-/**
- * Brokered-capability audit trail (RCP-05): every capability an isolated remote guest
- * invokes through the host broker leaves a row here. The trust boundary is the host —
- * a guest never touches a credential or a raw fetch — so the host records what it ran
- * on the guest's behalf: the capability name, the embed session it was bound to, the
- * trust tier of the grant, whether it was allowed, and (on refusal) why.
- *
- * The row is written on the current tenant connection (tenancy is already initialized
- * by InitializeTenancyByEmbedKey before the broker runs), keeping the audit with the
- * tenant that owns the published chat.
- *
- * Shipped as a publish-only spatie/laravel-package-tools stub (`runsMigrations` FALSE): the
- * package publishes this timestamp-less `.php.stub` via `configurePackage()`'s
- * `->hasMigrations([...])`, which re-stamps + sequences it into the host at install time
- * (`vendor:publish --tag=beam-embed-migrations`), landing it in the host's
- * `database/migrations/tenant/`, where the host's Stancl tenant pass runs it. beam-embed never
- * loadMigrationsFrom's it. TENANT-ONLY — no flat/central twin.
- */
 return new class extends Migration
 {
-    public function up(): void
-    {
-        ConvergentTable::named('embed_capability_audits')
-            ->define(function (Blueprint $table) {
-                $table->uuid('id')->primary();
-                $table->string('embed_key_id')->index();
-                $table->uuid('session_id')->nullable()->index();
-                $table->string('capability')->index();
-                $table->string('tier');
-                $table->boolean('allowed');
-                $table->string('refusal_reason')->nullable();
-                $table->json('request')->nullable();
-                $table->timestamps();
-            })
-            ->assert();
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('embed_capability_audits');
-    }
+    public function up(): void { EmbedSchemas::capabilityAudits(); }
+    public function down(): void { EmbedSchemas::drop('embed_capability_audits'); }
 };

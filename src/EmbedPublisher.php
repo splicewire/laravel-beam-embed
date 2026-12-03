@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use Rushing\Versioning\Models\Version;
+use Splicewire\Beam\Embed\Contracts\TenantContext;
 use Splicewire\Beam\Embed\Models\Embed;
 use Splicewire\Beam\Embed\Models\EmbedKey;
 use Splicewire\Beam\Embed\Models\Thread;
@@ -16,6 +17,8 @@ use Splicewire\Beam\Threads\Enums\ThreadKind;
 
 class EmbedPublisher
 {
+    private TenantContext $tenantContext;
+
     public const LAUNCHER_COSMETIC_KEYS = [
         'enabled', 'position', 'accentColor', 'iconUrl', 'greeting', 'title',
     ];
@@ -23,7 +26,10 @@ class EmbedPublisher
     public function __construct(
         private EmbedSourceRegistry $sources,
         private EmbedTypeRegistry $types,
-    ) {}
+        ?TenantContext $tenantContext = null,
+    ) {
+        $this->tenantContext = $tenantContext ?? app(TenantContext::class);
+    }
 
     /** Create a typed, unpublished Embed record for its source. */
     public function create(Model $source, ?string $type = null): Embed
@@ -69,7 +75,7 @@ class EmbedPublisher
      * @return array{embed: Embed, plaintext: string, key: EmbedKey}
      */
     public function publish(
-        Conversation|Embed $source,
+        Model|Embed $source,
         array $allowedOrigins = [],
         ?int $retentionDays = null,
         ?float $walletCreditUsd = null,
@@ -107,7 +113,7 @@ class EmbedPublisher
         ])->save();
 
         [$key, $plaintext] = EmbedKey::issue(
-            (string) tenant()?->getTenantKey(),
+            $this->tenantContext->tenantId(),
             (string) $embed->getKey(),
             $allowedOrigins,
             $selfDeliver,
@@ -122,15 +128,7 @@ class EmbedPublisher
         $connection = (new EmbedKey)->getConnection();
 
         return $connection->transaction(function () use ($embed, $tenantId, $connection) {
-            $tenantClass = config('tenancy.tenant_model');
-            $tenantModel = new $tenantClass;
-            $tenant = $connection->table($tenantModel->getTable())
-                ->where($tenantModel->getTenantKeyName(), $tenantId)
-                ->lockForUpdate()
-                ->first();
-            if ($tenant === null) {
-                throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel($tenantClass, [$tenantId]);
-            }
+            $this->tenantContext->lockTenantRow($connection, $tenantId);
 
             $keys = EmbedKey::query()
                 ->where('tenant_id', $tenantId)

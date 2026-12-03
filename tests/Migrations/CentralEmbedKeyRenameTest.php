@@ -125,4 +125,13 @@ class CentralEmbedKeyRenameTest extends TestCase
         $this->assertFalse(Schema::connection('central')->hasTable('embeds'));
         $this->assertFalse(Schema::connection('central')->hasTable('embed_sessions'));
     }
+
+    public function test_a_tenant_host_republishing_the_legacy_tag_never_gets_ordinary_schema_copies(): void
+    {
+        $this->artisan('vendor:publish', ['--tag' => 'beam-embed-migrations', '--force' => true])->assertExitCode(0);
+
+        $this->assertNotEmpty(glob($this->fixtureDatabasePath.'/migrations/tenant/*_create_embeds_table.php') ?: []);
+        $this->assertSame([], glob($this->fixtureDatabasePath.'/migrations/*_create_embeds_table.php') ?: []);
+        $this->assertSame([], glob($this->fixtureDatabasePath.'/migrations/*_create_embed_keys_table.php') ?: []);
+    }
 }

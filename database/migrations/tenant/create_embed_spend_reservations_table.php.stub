@@ -1,44 +1,10 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-use Rushing\SchemaConvergence\ConvergentTable;
+use Splicewire\Beam\Embed\Database\EmbedSchemas;
 
-/**
- * Prepaid-wallet spend reservations (DIE-12): a short-lived, in-flight hold placed on
- * an Embed's prepaid balance between the budget gate and the actual debit, so a flood
- * of concurrent public requests against one `pk_` can't all read headroom before any
- * of them bills. The EmbedUsageMeter counts active (non-expired) reservations against
- * the wallet; a reservation is settled (deleted) when its stream completes, and
- * auto-expires if the stream crashes.
- *
- * Shipped as a publish-only spatie/laravel-package-tools stub (`runsMigrations` FALSE): the
- * package publishes this timestamp-less `.php.stub` via `configurePackage()`'s
- * `->hasMigrations([...])`, which re-stamps + sequences it into the host at install time
- * (`vendor:publish --tag=beam-embed-migrations`), landing it in the host's
- * `database/migrations/tenant/`, where the host's Stancl tenant pass runs it. beam-embed never
- * loadMigrationsFrom's it. TENANT-ONLY — no flat/central twin (this table is written on the
- * current tenant connection, tenancy already initialized by InitializeTenancyByEmbedKey).
- */
 return new class extends Migration
 {
-    public function up(): void
-    {
-        ConvergentTable::named('embed_spend_reservations')
-            ->define(function (Blueprint $table) {
-                $table->uuid('id')->primary();
-                $table->string('embed_key_id')->index();
-                $table->uuid('session_id')->nullable()->index();
-                $table->decimal('estimated_usd', 12, 4);
-                $table->timestamp('expires_at')->index();
-                $table->timestamps();
-            })
-            ->assert();
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('embed_spend_reservations');
-    }
+    public function up(): void { EmbedSchemas::spendReservations(); }
+    public function down(): void { EmbedSchemas::drop('embed_spend_reservations'); }
 };

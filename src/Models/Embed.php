@@ -10,13 +10,14 @@ use Illuminate\Support\Collection;
 use Rushing\PermissionCascade\Concerns\HasUserId;
 use Rushing\PermissionCascade\Concerns\HasVisibility;
 use Rushing\Versioning\Models\Version;
+use Splicewire\Beam\Embed\Contracts\EmbedConversation;
 use Splicewire\Beam\Threads\Contracts\Conversation;
 
 /**
  * An independently addressed embed, typed by its host registration and backed by a polymorphic source.
  * Conversation content remains on the source; policy, retention, type and keys belong to this record.
  */
-class Embed extends Model implements Conversation
+class Embed extends Model implements EmbedConversation
 {
     /** Fields Tower reads from the conversation source through an Embed. */
     private const PROJECTED_CONVERSATION_ATTRIBUTES = [

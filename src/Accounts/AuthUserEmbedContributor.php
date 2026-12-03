@@ -3,6 +3,7 @@
 namespace Splicewire\Beam\Embed\Accounts;
 
 use Illuminate\Database\Eloquent\Model;
+use Splicewire\Beam\Embed\Contracts\TenantContext;
 use Splicewire\Beam\Embed\Data\AuthUserEmbedData;
 use Splicewire\Beam\Embed\Models\Embed;
 use Splicewire\Beam\Embed\Models\EmbedKey;
@@ -61,7 +62,7 @@ class AuthUserEmbedContributor
      */
     protected function platformEmbedPk(): ?string
     {
-        if (! tenancy()->initialized) {
+        if (! app(TenantContext::class)->isInitialized()) {
             return config('embed.support_pk');
         }
 

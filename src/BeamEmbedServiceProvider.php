@@ -2,6 +2,7 @@
 
 namespace Splicewire\Beam\Embed;
 
+use Composer\InstalledVersions;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 use Rushing\Popcorn\Registries\ScopesRegistrant;
@@ -13,7 +14,9 @@ use Splicewire\Beam\Embed\Capability\CapabilityBroker;
 use Splicewire\Beam\Embed\Contracts\CapabilityAuditRecorder;
 use Splicewire\Beam\Embed\Contracts\KnowledgePivotFreezer;
 use Splicewire\Beam\Embed\Contracts\ScopeResolver;
+use Splicewire\Beam\Embed\Contracts\TenantContext;
 use Splicewire\Beam\Embed\Data\AuthUserEmbedData;
+use Splicewire\Beam\Embed\Integrations\Tenancy\TenancyTenantContext;
 use Splicewire\Beam\Embed\Models\Embed;
 use Splicewire\Beam\Embed\Policies\EmbedPolicy;
 use Splicewire\Beam\Embed\Sources\EmbedSourceRegistry;
@@ -40,12 +43,8 @@ use Splicewire\Beam\Particle\Contribution\ResourceContributionRegistry;
  * beam-embed's TENANT tables (`embed_spend_reservations`, `embed_capability_audits`, `embed_sessions`)
  * ship as PUBLISH-ONLY spatie/laravel-package-tools stubs — the idiomatic pattern for a
  * PackageServiceProvider. `runsMigrations` stays FALSE, so beam-embed never loads them at runtime;
- * `vendor:publish --tag=beam-embed-migrations` re-stamps + sequences timestamped copies into the HOST's
- * `database/migrations/tenant/` at install time, which the host's Stancl tenant pass runs. None of these
- * three tables is ubiquitous (no central pass, no `tenant/` twin needed) — each ships as ONE stub already
- * living under `database/migrations/tenant/`, registered via `->hasMigrations([...])` in
- * {@see self::configurePackage()}. The central key rename is also published, then its host copy
- * is registered for normal migrate; package-source stubs and tenant migrations never auto-run.
+ * Publish-only migration stubs use host-specific tags. Tenant hosts retain the legacy tenant-plus-central
+ * tag; hosts without tenancy receive canonical ordinary-schema stubs, including the key table.
  */
 class BeamEmbedServiceProvider extends PackageServiceProvider
 {
@@ -68,12 +67,68 @@ class BeamEmbedServiceProvider extends PackageServiceProvider
                 'tenant/create_embed_capability_audit_table',
                 'tenant/create_embed_sessions_table',
                 'tenant/create_embeds_table',
+                'tenant/backfill_legacy_embeds',
                 'central/rename_embed_key_pointer',
             ]);
     }
 
+    /** Keep the legacy tenant-plus-central tag while exposing placement-specific install tags. */
+    protected function bootPackageMigrations(): static
+    {
+        $tenant = [
+            'tenant/create_embed_spend_reservations_table',
+            'tenant/create_embed_capability_audit_table',
+            'tenant/create_embed_sessions_table',
+            'tenant/create_embeds_table',
+            'tenant/backfill_legacy_embeds',
+        ];
+        $central = ['central/rename_embed_key_pointer'];
+        $ordinary = [
+            'create_embeds_table',
+            'create_embed_sessions_table',
+            'create_embed_capability_audit_table',
+            'create_embed_spend_reservations_table',
+            'create_embed_keys_table',
+        ];
+
+        $this->publishMigrationGroup($tenant, 'beam-embed-tenant-migrations');
+        $this->publishMigrationGroup($central, 'beam-embed-central-migrations');
+        $this->publishMigrationGroup(array_merge($tenant, $central), 'beam-embed-migrations');
+        $this->publishMigrationGroup($ordinary, 'beam-embed-ordinary-migrations');
+
+        return $this;
+    }
+
+    /** @param list<string> $migrationNames */
+    private function publishMigrationGroup(array $migrationNames, string $tag): void
+    {
+        if (! $this->app->runningInConsole()) {
+            return;
+        }
+
+        $published = [];
+        foreach ($migrationNames as $migrationName) {
+            $ordinary = ! str_contains($migrationName, '/');
+            $source = $this->package->basePath('/../database/migrations/'.($ordinary ? 'ordinary/' : '').$migrationName.'.php.stub');
+            $folder = $ordinary ? '' : dirname($migrationName).'/';
+            $destinationDirectory = database_path('migrations/'.$folder);
+            $baseName = basename($migrationName);
+            $existing = glob($destinationDirectory.'*_'.str_replace('/', '_', $baseName).'.php') ?: [];
+            $destination = $existing[0] ?? $destinationDirectory.now()->format('Y_m_d_His').'_'.str_replace('/', '_', $baseName).'.php';
+            $published[$source] = $destination;
+        }
+
+        $this->publishes($published, $tag);
+    }
+
     public function packageRegistered(): void
     {
+        $this->app->singleton(TenantContext::class, function () {
+            return class_exists(InstalledVersions::class)
+                && InstalledVersions::isInstalled('splicewire/laravel-beam-tenancy')
+                ? new TenancyTenantContext
+                : new NullTenantContext;
+        });
         $this->app->bind(KnowledgePivotFreezer::class, NullKnowledgePivotFreezer::class);
         $this->app->bind(ScopeResolver::class, NullScopeResolver::class);
         $this->app->bind(CapabilityAuditRecorder::class, DefaultCapabilityAuditRecorder::class);
@@ -130,7 +185,7 @@ class BeamEmbedServiceProvider extends PackageServiceProvider
         if ($this->app->bound(BeamInstallManifest::class)) {
             $this->app->make(BeamInstallManifest::class)->register(
                 package: 'splicewire/laravel-beam-embed',
-                publishTags: ['beam-embed-migrations'],
+                publishTags: $this->migrationPublishTags(),
                 migrates: true,
             );
         }
@@ -144,6 +199,17 @@ class BeamEmbedServiceProvider extends PackageServiceProvider
                 self::class,
             );
         }
+    }
+
+    /** @return list<string> */
+    private function migrationPublishTags(): array
+    {
+        if (class_exists(InstalledVersions::class)
+            && InstalledVersions::isInstalled('splicewire/laravel-beam-tenancy')) {
+            return ['beam-embed-tenant-migrations', 'beam-embed-central-migrations'];
+        }
+
+        return ['beam-embed-ordinary-migrations'];
     }
 
     /**

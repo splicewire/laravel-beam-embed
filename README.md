@@ -3,10 +3,11 @@
 The generic embed subsystem for Beam hosts: publishing an embed, spawning its sessions, budgeting and
 metering its spend, retention, escalation, the groundedness signal and the humanity check, plus the
 capability grant, token and tier value objects and the embed models (`Embed`, `Visitor`, `EmbedKey`,
-`EmbedSpendReservation`, `EmbedCapabilityAudit`).
+`EmbedSpendReservation`, `EmbedCapabilityAudit`). Tenancy, Commerce and Threads are optional integrations.
 
 An Embed is its own record. It stores its registered type and a morph to its source; the source keeps its
-content. Conversation operations on an Embed delegate to its Thread source. Keys and spawned sessions
+content. When Threads is installed, conversation operations on an Embed delegate to its Thread source.
+A bare host can publish a registered non-conversation source and serve its config by key. Keys and spawned sessions
 refer to the Embed ID, not the source ID.
 
 Knowledge grounding sits behind two ports, `KnowledgePivotFreezer` and `ScopeResolver`. The package binds
@@ -16,8 +17,9 @@ controllers and config stay with the host.
 ## Install
 
 Require `splicewire/laravel-beam-embed`, then run `php artisan splicewire:beam:install`. The install step
-publishes the package's tenant and central migration stubs; the host runs them in its tenant and central
-migration passes.
+publishes migrations for the integrations present in the host. A tenant host publishes the tenant and
+central stubs for its tenant and central passes; a host without tenancy publishes the ordinary schema
+stubs, including its embed-key table, into its default migration pass.
 
 ## Create and publish
 
