@@ -9,6 +9,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use LogicException;
 use Orchestra\Testbench\TestCase;
 use ReflectionMethod;
 use Splicewire\Beam\Embed\BeamEmbedServiceProvider;
@@ -120,12 +121,26 @@ final class StandaloneEmbedFlowTest extends TestCase
             ->assertJsonPath('label', 'Standalone fixture')
             ->assertJsonPath('client', 'https://example.test/fixture.js');
 
-        $verdict = $this->app->make(EmbedBudget::class)->resolve($embed, null);
-        $this->assertTrue($verdict->allowed);
-        $this->assertTrue($verdict->uncapped);
+        $budget = $this->app->make(EmbedBudget::class);
+        $message = 'embed spend budgeting requires splicewire/laravel-beam-commerce';
+
+        try {
+            $budget->resolve($embed, null);
+            $this->fail('Resolving an embed budget without Commerce must be refused.');
+        } catch (LogicException $exception) {
+            $this->assertSame($message, $exception->getMessage());
+        }
+
+        try {
+            $budget->reserve($embed, $published['key']->id, 'fixture-session');
+            $this->fail('Reserving an embed budget without Commerce must be refused.');
+        } catch (LogicException $exception) {
+            $this->assertSame($message, $exception->getMessage());
+        }
 
         $this->assertSame(0, DB::table('embed_spend_reservations')->count());
         $this->assertSame(0, DB::table('embed_capability_audits')->count());
+        $this->assertFalse(Schema::hasTable('token_transactions'), 'Without Commerce, no usage-meter ledger exists to write.');
     }
 }
 

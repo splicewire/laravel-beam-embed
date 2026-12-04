@@ -4,6 +4,7 @@ namespace Splicewire\Beam\Embed;
 
 use Composer\InstalledVersions;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 use Rushing\Commerce\Credit;
 use Splicewire\Beam\Commerce\Budget\BudgetLine;
 use Splicewire\Beam\Commerce\Budget\EffectiveBudget;
@@ -33,14 +34,12 @@ class EmbedBudget
 {
     public function resolve(Conversation|EmbedConversation $published, ?string $embedKeyId): BudgetVerdictData
     {
+        $this->requireCommerce();
+
         $policy = $published->embed_policy ?? [];
 
         if (! ($policy['enabled'] ?? true)) {
             return $this->disabled();
-        }
-
-        if (! $this->commerceInstalled()) {
-            return $this->uncapped();
         }
 
         $lines = [];
@@ -87,6 +86,8 @@ class EmbedBudget
      */
     public function reserve(Conversation|EmbedConversation $published, ?string $embedKeyId, ?string $sessionId = null): BudgetVerdictData
     {
+        $this->requireCommerce();
+
         $policy = $published->embed_policy ?? [];
         $hasWallet = $this->walletCredit($policy) !== null && $embedKeyId !== null;
 
@@ -166,5 +167,12 @@ class EmbedBudget
     {
         return class_exists(InstalledVersions::class)
             && InstalledVersions::isInstalled('splicewire/laravel-beam-commerce');
+    }
+
+    private function requireCommerce(): void
+    {
+        if (! $this->commerceInstalled()) {
+            throw new LogicException('embed spend budgeting requires splicewire/laravel-beam-commerce');
+        }
     }
 }
