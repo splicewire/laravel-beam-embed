@@ -5,9 +5,10 @@ namespace Splicewire\Beam\Embed;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use RuntimeException;
+use Splicewire\Beam\Embed\Contracts\EmbedConversation;
 use Splicewire\Beam\Embed\Contracts\KnowledgePivotFreezer;
-use Splicewire\Beam\Embed\Models\Thread;
 use Splicewire\Beam\Embed\Models\Embed;
+use Splicewire\Beam\Embed\Models\Thread;
 use Splicewire\Beam\Embed\Models\Visitor;
 use Splicewire\Beam\Threads\Contracts\Conversation;
 use Splicewire\Beam\Threads\Enums\ParticipantRole;
@@ -31,12 +32,12 @@ class EmbedSpawner
 {
     public function __construct(private KnowledgePivotFreezer $freezer) {}
 
-    public function spawn(Conversation $published, Visitor $visitor): Conversation
+    public function spawn(Conversation|EmbedConversation $published, Visitor $visitor): Conversation
     {
-        $embed = $published instanceof Embed ? $published : null;
+        $embed = $published instanceof EmbedConversation ? $published : null;
         $embedId = $embed?->getKey();
         if ($embed !== null) {
-            $source = $embed->source;
+            $source = $embed->versionableRecord();
             if (! $source instanceof Conversation) {
                 throw new InvalidArgumentException('Only conversation-backed embeds can spawn chat sessions.');
             }
@@ -87,7 +88,7 @@ class EmbedSpawner
             'published_from_id' => $embedId ?? $published->getKey(),
             'template_version' => $published->template_version,
             'snapshot_config' => $config,
-            'retention_days' => $embed?->retention_days ?? $published->retention_days,
+            'retention_days' => ($embed instanceof Embed ? $embed->retention_days : null) ?? $published->retention_days,
             'session_status' => 'bot',
         ]));
 

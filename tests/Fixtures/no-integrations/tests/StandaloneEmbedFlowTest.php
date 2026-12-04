@@ -10,9 +10,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase;
+use ReflectionMethod;
 use Splicewire\Beam\Embed\BeamEmbedServiceProvider;
 use Splicewire\Beam\Embed\Capability\CapabilityBroker;
 use Splicewire\Beam\Embed\Contracts\EmbedSourceResolver;
+use Splicewire\Beam\Embed\EmbedBudget;
 use Splicewire\Beam\Embed\EmbedPublisher;
 use Splicewire\Beam\Embed\Models\Embed;
 use Splicewire\Beam\Embed\Models\EmbedKey;
@@ -53,6 +55,12 @@ final class StandaloneEmbedFlowTest extends TestCase
         $this->assertFalse(InstalledVersions::isInstalled('splicewire/laravel-beam-commerce'));
         $this->assertFalse(InstalledVersions::isInstalled('splicewire/laravel-beam-threads'));
         $this->assertFalse(class_exists('Splicewire\\Beam\\Threads\\Contracts\\Conversation'));
+
+        $method = new ReflectionMethod(BeamEmbedServiceProvider::class, 'migrationPublishTags');
+        $this->assertSame(
+            ['beam-embed-ordinary-migrations'],
+            $method->invoke(new BeamEmbedServiceProvider($this->app)),
+        );
     }
 
     public function test_a_no_integration_host_migrates_publishes_and_serves_an_embed_by_key(): void
@@ -84,6 +92,7 @@ final class StandaloneEmbedFlowTest extends TestCase
         $this->assertTrue(Schema::hasTable('embed_sessions'));
         $this->assertTrue(Schema::hasTable('embed_capability_audits'));
         $this->assertTrue(Schema::hasTable('embed_spend_reservations'));
+        $this->assertSame([], glob(database_path('migrations/tenant/*.php')) ?: []);
 
         $publisher = $this->app->make(EmbedPublisher::class);
         $embed = $publisher->create($source, 'fixture');
@@ -110,6 +119,10 @@ final class StandaloneEmbedFlowTest extends TestCase
             ->assertJsonPath('type', 'fixture')
             ->assertJsonPath('label', 'Standalone fixture')
             ->assertJsonPath('client', 'https://example.test/fixture.js');
+
+        $verdict = $this->app->make(EmbedBudget::class)->resolve($embed, null);
+        $this->assertTrue($verdict->allowed);
+        $this->assertTrue($verdict->uncapped);
 
         $this->assertSame(0, DB::table('embed_spend_reservations')->count());
         $this->assertSame(0, DB::table('embed_capability_audits')->count());

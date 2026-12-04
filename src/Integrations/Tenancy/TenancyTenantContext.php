@@ -15,7 +15,7 @@ final class TenancyTenantContext implements TenantContext
 
     public function tenantId(): ?string
     {
-        return tenant()?->getTenantKey();
+        return (string) tenant()?->getTenantKey();
     }
 
     public function keyConnectionName(): ?string

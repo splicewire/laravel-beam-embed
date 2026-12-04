@@ -2,8 +2,10 @@
 
 namespace Splicewire\Beam\Embed\Capability;
 
-use Splicewire\Beam\Threads\Contracts\Conversation;
+use InvalidArgumentException;
+use Splicewire\Beam\Embed\Contracts\EmbedConversation;
 use Splicewire\Beam\Embed\Contracts\ScopeResolver;
+use Splicewire\Beam\Threads\Contracts\Conversation;
 
 /**
  * The explicit capability grant a scoped token carries (RCP-05): which brokered capabilities the guest
@@ -40,7 +42,7 @@ class CapabilityGrant
      *
      * @param  list<Capability>|null  $requested  narrow to these (still tier-bounded); null = the tier's full default set
      */
-    public static function forSession(Conversation $session, TrustTier $tier, string $embedKeyId, ?array $requested = null): self
+    public static function forSession(Conversation|EmbedConversation $session, TrustTier $tier, string $embedKeyId, ?array $requested = null): self
     {
         $allowed = $tier->defaultCapabilities();
 
@@ -48,7 +50,11 @@ class CapabilityGrant
             $allowed = array_values(array_filter($allowed, fn (Capability $c) => in_array($c, $requested, true)));
         }
 
-        $scope = app(ScopeResolver::class)->resolve($session);
+        $scopeSession = $session instanceof Conversation ? $session : $session->versionableRecord();
+        if (! $scopeSession instanceof Conversation) {
+            throw new InvalidArgumentException('Capability grants require a conversation-backed embed session.');
+        }
+        $scope = app(ScopeResolver::class)->resolve($scopeSession);
 
         return new self(
             tier: $tier,

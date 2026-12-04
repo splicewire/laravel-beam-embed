@@ -107,14 +107,16 @@ class BeamEmbedServiceProvider extends PackageServiceProvider
         }
 
         $published = [];
-        foreach ($migrationNames as $migrationName) {
+        $now = now();
+        foreach ($migrationNames as $i => $migrationName) {
             $ordinary = ! str_contains($migrationName, '/');
             $source = $this->package->basePath('/../database/migrations/'.($ordinary ? 'ordinary/' : '').$migrationName.'.php.stub');
             $folder = $ordinary ? '' : dirname($migrationName).'/';
             $destinationDirectory = database_path('migrations/'.$folder);
             $baseName = basename($migrationName);
             $existing = glob($destinationDirectory.'*_'.str_replace('/', '_', $baseName).'.php') ?: [];
-            $destination = $existing[0] ?? $destinationDirectory.now()->format('Y_m_d_His').'_'.str_replace('/', '_', $baseName).'.php';
+            $timestamp = $now->copy()->addSeconds($i)->format('Y_m_d_His');
+            $destination = $existing[0] ?? $destinationDirectory.$timestamp.'_'.str_replace('/', '_', $baseName).'.php';
             $published[$source] = $destination;
         }
 

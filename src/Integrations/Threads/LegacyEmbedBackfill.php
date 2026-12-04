@@ -37,7 +37,8 @@ final class LegacyEmbedBackfill
                 $session = Schema::hasTable($sessions)
                     ? DB::table($sessions)->where('thread_id', $thread->id)->first()
                     : null;
-                DB::table('embeds')->updateOrInsert(['id' => $thread->id], [
+                DB::table('embeds')->insertOrIgnore([
+                    'id' => $thread->id,
                     'type' => 'concierge',
                     'source_type' => 'thread',
                     'source_id' => $thread->id,

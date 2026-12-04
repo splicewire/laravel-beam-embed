@@ -2,6 +2,7 @@
 
 namespace Splicewire\Beam\Embed;
 
+use Composer\InstalledVersions;
 use Illuminate\Support\Facades\DB;
 use Rushing\Commerce\Credit;
 use Splicewire\Beam\Commerce\Budget\BudgetLine;
@@ -10,8 +11,10 @@ use Splicewire\Beam\Commerce\Budget\SpendContext;
 use Splicewire\Beam\Commerce\Budget\SpendingCap;
 use Splicewire\Beam\Commerce\Budget\StopKind;
 use Splicewire\Beam\Commerce\Data\BudgetVerdictData;
-use Splicewire\Beam\Threads\Contracts\Conversation;
+use Splicewire\Beam\Embed\Contracts\EmbedConversation;
+use Splicewire\Beam\Embed\Contracts\TenantContext;
 use Splicewire\Beam\Embed\Models\EmbedSpendReservation;
+use Splicewire\Beam\Threads\Contracts\Conversation;
 
 /**
  * The public Embed path's spend authority (DIE-06 / ADR-0062 decision 6): a `pk_` is
@@ -28,7 +31,7 @@ use Splicewire\Beam\Embed\Models\EmbedSpendReservation;
  */
 class EmbedBudget
 {
-    public function resolve(Conversation $published, ?string $embedKeyId): BudgetVerdictData
+    public function resolve(Conversation|EmbedConversation $published, ?string $embedKeyId): BudgetVerdictData
     {
         $policy = $published->embed_policy ?? [];
 
@@ -36,11 +39,21 @@ class EmbedBudget
             return $this->disabled();
         }
 
+        if (! $this->commerceInstalled()) {
+            return $this->uncapped();
+        }
+
         $lines = [];
 
-        if (tenant() !== null) {
-            $party = (new SpendContext(tenant()))->billingParty();
-            $lines[] = new BudgetLine('postpaid_cap', StopKind::CapReached, new SpendingCap($party));
+        $tenantContext = app(TenantContext::class);
+        if ($tenantContext->isInitialized()) {
+            $tenantId = $tenantContext->tenantId();
+            if ($tenantId !== null && $tenantId !== '') {
+                $tenantClass = config('tenancy.tenant_model');
+                $tenant = (new $tenantClass)->newQuery()->findOrFail($tenantId);
+                $party = (new SpendContext($tenant))->billingParty();
+                $lines[] = new BudgetLine('postpaid_cap', StopKind::CapReached, new SpendingCap($party));
+            }
         }
 
         $walletCredit = $this->walletCredit($policy);
@@ -56,10 +69,7 @@ class EmbedBudget
         }
 
         if ($lines === []) {
-            return new BudgetVerdictData(
-                allowed: true, uncapped: true, warning: false,
-                spentUsd: 0.0, capUsd: null, remainingUsd: null, fractionUsed: null, offer: null,
-            );
+            return $this->uncapped();
         }
 
         return app(EffectiveBudget::class)->resolve($lines);
@@ -75,7 +85,7 @@ class EmbedBudget
      * With no prepaid wallet there is no drained balance to protect (the postpaid cap is
      * an outer ceiling), so this is a plain {@see resolve()}.
      */
-    public function reserve(Conversation $published, ?string $embedKeyId, ?string $sessionId = null): BudgetVerdictData
+    public function reserve(Conversation|EmbedConversation $published, ?string $embedKeyId, ?string $sessionId = null): BudgetVerdictData
     {
         $policy = $published->embed_policy ?? [];
         $hasWallet = $this->walletCredit($policy) !== null && $embedKeyId !== null;
@@ -142,5 +152,19 @@ class EmbedBudget
             spentUsd: 0.0, capUsd: 0.0, remainingUsd: 0.0, fractionUsed: 1.0, offer: null,
             bindingSourceId: 'embed_disabled', stopKind: StopKind::PrepaidExhausted->value,
         );
+    }
+
+    private function uncapped(): BudgetVerdictData
+    {
+        return new BudgetVerdictData(
+            allowed: true, uncapped: true, warning: false,
+            spentUsd: 0.0, capUsd: null, remainingUsd: null, fractionUsed: null, offer: null,
+        );
+    }
+
+    private function commerceInstalled(): bool
+    {
+        return class_exists(InstalledVersions::class)
+            && InstalledVersions::isInstalled('splicewire/laravel-beam-commerce');
     }
 }
